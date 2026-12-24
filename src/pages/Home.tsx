@@ -5,6 +5,7 @@ import { Toaster } from "@/components/ui/sonner";
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
 import type { Me } from "@/lib/types";
+import { STORAGE_KEY } from "@/lib/api";
 import ConverterPanel from "@/components/ConverterPanel";
 import BrandManager from "@/components/BrandManager";
 import AiGuesser from "@/components/AiGuesser";
@@ -13,7 +14,6 @@ import InstallAppButton from "@/components/InstallAppButton";
 
 const ADMIN_PIN = "1234";
 const ADMIN_SESSION_KEY = "kodafilter_admin_active";
-import { STORAGE_KEY } from "@/lib/api";
 
 const LOCAL_ME: Me = {
   user_id: "local-admin",
