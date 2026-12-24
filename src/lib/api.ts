@@ -29,11 +29,7 @@ export class ApiError extends Error {
 }
 
 export type TokenGetter = () => Promise<string | null | undefined>;
-export function setAuthTokenGetter(_getter: TokenGetter | null): void {
-  // Tidak diperlukan di mode mandiri browser
-}
-
-// ---------------- Data Bawaan (NDL & Weichai) ----------------
+export function setAuthTokenGetter(_getter: TokenGetter | null): void {}
 
 const LETTERS_NDL = ["C", "D", "E", "F", "G", "H", "J", "K", "M", "N", "P", "R", "T"];
 const MONTHS_WEICHAI = ["AA", "BB", "CC", "DD", "EE", "FF", "GG", "HH", "II", "JJ", "KK", "LL"];
@@ -104,9 +100,7 @@ function loadBrands(): Brand[] {
       const parsed = JSON.parse(raw);
       if (Array.isArray(parsed) && parsed.length > 0) return parsed;
     }
-  } catch {
-    // abaikan error storage
-  }
+  } catch {}
   saveBrands(DEFAULT_BRANDS);
   return [...DEFAULT_BRANDS];
 }
@@ -114,12 +108,8 @@ function loadBrands(): Brand[] {
 function saveBrands(brands: Brand[]): void {
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(brands));
-  } catch {
-    // abaikan error storage
-  }
+  } catch {}
 }
-
-// ---------------- Mesin Konversi Kode <-> Tanggal ----------------
 
 function normValue(v: string): string {
   const s = v.trim();
@@ -314,3 +304,220 @@ function decodeFormula(formula: Formula, rawCode: string): [string[], Segment[]]
       let conflict = false;
       for (const [pStr, v] of Object.entries(assign)) {
         const p = Number(pStr);
+        if (p in cur && cur[p] !== v) {
+          conflict = true;
+          break;
+        }
+      }
+      if (conflict) continue;
+      Object.assign(cur, assign);
+      walk(ti + 1, ni, { ...fields, [tok.type]: cur }, [
+        ...segs,
+        { text, type: tok.type, token_index: ti },
+]);
+}
+}
+walk(0, 0, {}, []);
+return [results, firstSegments];
+}
+function encodeFormula(formula: Formula, isoDate: string): [string, Segment[]] {
+const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(isoDate.trim());
+if (!match) {
+throw new Error("Format tanggal tidak valid (YYYY-MM-DD)");
+}
+const year = Number(match[1]);
+const month = Number(match[2]);
+const day = Number(match[3]);
+if (!isValidCalendarDate(year, month, day)) {
+throw new Error("Format tanggal tidak valid (YYYY-MM-DD)");
+}
+const startOfYear = Date.UTC(year, 0, 1);
+const currentUtc = Date.UTC(year, month - 1, day);
+const dayOfYear = Math.floor((currentUtc - startOfYear) / 86400000) + 1;
+const rawTables = buildTables(formula);
+const tables: Record<string, Record<string, string>> = {};
+for (const [k, rows] of Object.entries(rawTables)) {
+const map: Record<string, string> = {};
+for (const [v, c] of rows) {
+map[v] = c;
+}
+tables[k] = map;
+}
+const full: Record<string, number> = {
+year,
+month,
+day,
+day_of_year: dayOfYear,
+};
+const segs: Segment[] = [];
+formula.tokens.forEach((tok, ti) => {
+if (tok.type === "literal") {
+segs.push({ text: tok.value || "", type: "literal", token_index: ti });
+return;
+}
+const L = fieldLen(tok);
+const num = tok.type === "year" ? full[tok.type] % Math.pow(10, L) : full[tok.type];
+const s = String(num).padStart(L, "0");
+const digits = tok.position ? s[tok.position - 1] : s;
+let text = "";
+if (tok.encoding === "plain") {
+text = digits;
+} else {
+const table = tables[tok.table_id || ""];
+if (!table) {
+throw new Error("Tabel tidak ditemukan");
+}
+if (tok.encoding === "table" && !tok.position) {
+const key = String(parseInt(s, 10));
+if (!(key in table)) {
+throw new Error("Nilai " + key + " tidak ada di tabel");
+}
+text = table[key];
+} else {
+const parts: string[] = [];
+for (const ch of digits) {
+if (!(ch in table)) {
+throw new Error("Digit " + ch + " tidak ada di tabel");
+}
+parts.push(table[ch]);
+}
+text = parts.join("");
+}
+}
+segs.push({ text, type: tok.type, token_index: ti });
+});
+return [segs.map((s) => s.text).join(""), segs];
+}
+function fail(status: number, detail: string): never {
+throw new ApiError(status, { detail });
+}
+async function localRequest(method: string, path: string, body?: unknown): Promise {
+const b = (body || {}) as Record<string, any>;
+if (method === "GET" && path === "/brands") {
+return loadBrands().sort((a, z) => a.name.localeCompare(z.name)) as T;
+}
+if (method === "POST" && path === "/brands") {
+const input = b as BrandInput;
+if (!input.name?.trim()) fail(400, "Nama merk wajib diisi");
+const now = new Date().toISOString();
+const created: Brand = {
+...input,
+id: typeof crypto !== "undefined" && crypto.randomUUID ? crypto.randomUUID() : "brand-" + Date.now(),
+created_at: now,
+updated_at: now,
+};
+const all = loadBrands();
+all.push(created);
+saveBrands(all);
+return created as T;
+}
+if (method === "PUT" && path.startsWith("/brands/")) {
+const id = path.replace("/brands/", "");
+const all = loadBrands();
+const idx = all.findIndex((item) => item.id === id);
+if (idx === -1) fail(404, "Merk tidak ditemukan");
+const updated: Brand = {
+...(b as BrandInput),
+id,
+created_at: all[idx].created_at,
+updated_at: new Date().toISOString(),
+};
+all[idx] = updated;
+saveBrands(all);
+return updated as T;
+}
+if (method === "DELETE" && path.startsWith("/brands/")) {
+const id = path.replace("/brands/", "");
+const all = loadBrands();
+const next = all.filter((item) => item.id !== id);
+if (next.length === all.length) fail(404, "Merk tidak ditemukan");
+saveBrands(next);
+return { ok: true } as T;
+}
+if (method === "POST" && path === "/convert/decode") {
+const rawCode = String(b.code || "");
+if (!rawCode.trim()) fail(400, "Kode wajib diisi");
+let targets: Array<[string | null, string, Formula]> = [];
+if (b.formula) {
+targets = [[null, "Rumus uji", b.formula as Formula]];
+} else if (b.brand_id) {
+const found = loadBrands().find((item) => item.id === b.brand_id);
+if (!found) fail(404, "Merk tidak ditemukan");
+targets = [[found.id, found.name, { tokens: found.tokens, tables: found.tables }]];
+} else {
+targets = loadBrands().map((item) => [
+item.id,
+item.name,
+{ tokens: item.tokens, tables: item.tables },
+]);
+}
+const matches: DecodeMatch[] = [];
+for (const [bid, name, f] of targets) {
+const [dates, segments] = decodeFormula(f, rawCode);
+if (dates.length > 0) {
+matches.push({ brand_id: bid, brand_name: name, dates, segments });
+}
+}
+const res: DecodeResponse = { code: rawCode.trim().toUpperCase(), matches };
+return res as T;
+}
+if (method === "POST" && path === "/convert/encode") {
+let formula: Formula | null = null;
+if (b.formula) {
+formula = b.formula as Formula;
+} else if (b.brand_id) {
+const found = loadBrands().find((item) => item.id === b.brand_id);
+if (!found) fail(404, "Merk tidak ditemukan");
+formula = { tokens: found.tokens, tables: found.tables };
+} else {
+fail(400, "Pilih merk terlebih dahulu");
+}
+try {
+const [code, segments] = encodeFormula(formula, String(b.date || ""));
+const res: EncodeResponse = { date: String(b.date), code, segments };
+return res as T;
+} catch (e: any) {
+fail(400, e?.message || "Gagal mengonversi tanggal");
+}
+}
+if (method === "POST" && path === "/convert/encode-all") {
+const dateStr = String(b.date || "");
+const results: EncodeAllItem[] = [];
+for (const brand of loadBrands()) {
+try {
+const [code, segments] = encodeFormula(
+{ tokens: brand.tokens, tables: brand.tables },
+dateStr
+);
+results.push({ brand_id: brand.id, brand_name: brand.name, code, segments, error: "" });
+} catch (e: any) {
+const msg = e?.message || "Error";
+if (msg.startsWith("Format tanggal")) fail(400, msg);
+results.push({ brand_id: brand.id, brand_name: brand.name, code: "", segments: [], error: msg });
+}
+}
+const res: EncodeAllResponse = { date: dateStr, results };
+return res as T;
+}
+if (method === "GET" && path === "/me") {
+const me: Me = { user_id: "local-admin", email: "admin@kodafilter.local", name: "Admin Lokal", role: "admin" };
+return me as T;
+}
+if (method === "GET" && path === "/users") {
+const res: UsersResponse = {
+roles: ["admin"],
+users: [{ user_id: "local-admin", email: "admin@kodafilter.local", name: "Admin Lokal", role: "admin" }],
+};
+return res as T;
+}
+if (path.startsWith("/ai/")) {
+fail(503, "Fitur Asisten AI membutuhkan server backend aktif. Anda tetap bisa membuat rumus secara manual di tab Kelola Rumus Merk.");
+}
+fail(404, "Endpoint " + path + " tidak tersedia di mode mandiri.");
+}
+export const apiGet = (path: string) => localRequest("GET", path);
+export const apiPost = (path: string, body?: unknown) => localRequest("POST", path, body);
+export const apiPut = (path: string, body?: unknown) => localRequest("PUT", path, body);
+export const apiPatch = (path: string, body?: unknown) => localRequest("PATCH", path, body);
+export const apiDelete = (path: string) => localRequest("DELETE", path);
+export const apiUpload = (path: string, form: FormData) => localRequest("POST", path, form);
