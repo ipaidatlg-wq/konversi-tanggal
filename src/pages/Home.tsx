@@ -1,17 +1,33 @@
-import { Link } from "react-router-dom";
-import { useQuery } from "@tanstack/react-query";
-import { Show, UserButton, useAuth } from "@clerk/react";
-import { Binary, Cpu, Filter, ShieldCheck, Sparkles, Users } from "lucide-react";
+Klik **Commit changes** untuk menyimpan `src/lib/api.ts`.
+
+---
+
+### Langkah 2: Aktifkan Tombol "Masuk Admin" di `src/pages/Home.tsx`
+Sekarang buka file **`src/pages/Home.tsx`** di GitHub, klik **ikon pensil (Edit this file)**, hapus seluruh isinya, lalu tempel kode berikut (PIN Admin default-nya saya atur ke **`1234`**, dan bisa Anda ubah kapan saja di baris `const ADMIN_PIN = "1234";`):
+
+```tsx
+import { useState } from "react";
+import { Binary, Cpu, Filter, LogOut, ShieldCheck, Sparkles, Users } from "lucide-react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Toaster } from "@/components/ui/sonner";
-import { buttonVariants } from "@/components/ui/button";
-import { apiGet } from "@/lib/api";
+import { Button } from "@/components/ui/button";
+import { toast } from "sonner";
 import type { Me } from "@/lib/types";
 import ConverterPanel from "@/components/ConverterPanel";
 import BrandManager from "@/components/BrandManager";
 import AiGuesser from "@/components/AiGuesser";
 import UsersPanel from "@/components/UsersPanel";
 import InstallAppButton from "@/components/InstallAppButton";
+
+const ADMIN_PIN = "1234"; // Ganti angka ini jika ingin mengubah PIN Masuk Admin
+const ADMIN_SESSION_KEY = "kodafilter_admin_active";
+
+const LOCAL_ME: Me = {
+  user_id: "local-admin",
+  email: "admin@kodafilter.local",
+  name: "Admin Lokal",
+  role: "admin",
+};
 
 function Shell({ headerRight, children }: { headerRight?: React.ReactNode; children: React.ReactNode }) {
   return (
@@ -65,57 +81,53 @@ function AdminTabs({ me }: { me: Me }) {
   );
 }
 
-function AuthedHome() {
-  const { isSignedIn } = useAuth();
-  const { data: me } = useQuery({
-    queryKey: ["me"],
-    queryFn: () => apiGet<Me>("/me"),
-    enabled: Boolean(isSignedIn),
-    retry: 1,
+export default function Home({ authEnabled: _authEnabled }: { authEnabled?: boolean }) {
+  const [isAdmin, setIsAdmin] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem(ADMIN_SESSION_KEY) === "true";
+    } catch {
+      return false;
+    }
   });
-  const isAdmin = isSignedIn && me?.role === "admin";
+
+  const handleLoginAdmin = () => {
+    const pin = window.prompt("Masukkan PIN Admin:");
+    if (pin === null) return;
+    if (pin === ADMIN_PIN) {
+      localStorage.setItem(ADMIN_SESSION_KEY, "true");
+      setIsAdmin(true);
+      toast.success("Berhasil masuk sebagai Admin");
+    } else {
+      toast.error("PIN Admin salah");
+    }
+  };
+
+  const handleLogoutAdmin = () => {
+    localStorage.removeItem(ADMIN_SESSION_KEY);
+    setIsAdmin(false);
+    toast.info("Keluar dari mode Admin");
+  };
 
   return (
     <Shell
       headerRight={
-        <>
-          <Show when="signed-out">
-            <Link to="/sign-in" className={buttonVariants({ variant: "outline", size: "sm" })} data-testid="nav-admin-sign-in-button">
-              <ShieldCheck className="size-4" /> Masuk Admin
-            </Link>
-          </Show>
-          <Show when="signed-in">
-            {isAdmin && (
-              <span className="rounded bg-primary/15 px-2 py-0.5 text-xs font-semibold text-primary" data-testid="nav-admin-badge">Admin</span>
-            )}
-            <UserButton />
-          </Show>
-        </>
+        isAdmin ? (
+          <div className="flex items-center gap-2">
+            <span className="rounded bg-primary/15 px-2 py-0.5 text-xs font-semibold text-primary" data-testid="nav-admin-badge">
+              Admin
+            </span>
+            <Button variant="outline" size="sm" onClick={handleLogoutAdmin}>
+              <LogOut className="size-4" /> Keluar
+            </Button>
+          </div>
+        ) : (
+          <Button variant="outline" size="sm" onClick={handleLoginAdmin} data-testid="nav-admin-sign-in-button">
+            <ShieldCheck className="size-4" /> Masuk Admin
+          </Button>
+        )
       }
     >
-      {isAdmin && me ? (
-        <AdminTabs me={me} />
-      ) : (
-        <>
-          {isSignedIn && me && (
-            <p className="mb-4 rounded-md border border-dashed p-3 text-sm text-muted-foreground" data-testid="home-not-admin-note">
-              Akun Anda belum memiliki akses admin. Minta admin untuk menjadikan Anda admin.
-            </p>
-          )}
-          <ConverterPanel />
-        </>
-      )}
+      {isAdmin ? <AdminTabs me={LOCAL_ME} /> : <ConverterPanel />}
     </Shell>
   );
-}
-
-export default function Home({ authEnabled }: { authEnabled: boolean }) {
-  if (!authEnabled) {
-    return (
-      <Shell>
-        <ConverterPanel />
-      </Shell>
-    );
-  }
-  return <AuthedHome />;
 }
