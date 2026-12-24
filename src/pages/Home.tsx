@@ -11,7 +11,7 @@ import AiGuesser from "@/components/AiGuesser";
 import UsersPanel from "@/components/UsersPanel";
 import InstallAppButton from "@/components/InstallAppButton";
 
-const ADMIN_PIN = "1234";
+const ADMIN_PIN = "183729";
 const ADMIN_SESSION_KEY = "kodafilter_admin_active";
 
 const LOCAL_ME: Me = {
