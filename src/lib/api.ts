@@ -391,7 +391,8 @@ return [segs.map((s) => s.text).join(""), segs];
 function fail(status: number, detail: string): never {
 throw new ApiError(status, { detail });
 }
-async function localRequest(method: string, path: string, body?: unknown): Promise {
+async function localRequest<T>(method: string, path: string, body?: unknown): Promise<T> {
+
 const b = (body || {}) as Record<string, any>;
 if (method === "GET" && path === "/brands") {
 return loadBrands().sort((a, z) => a.name.localeCompare(z.name)) as T;
@@ -515,9 +516,9 @@ fail(503, "Fitur Asisten AI membutuhkan server backend aktif. Anda tetap bisa me
 }
 fail(404, "Endpoint " + path + " tidak tersedia di mode mandiri.");
 }
-export const apiGet = (path: string) => localRequest("GET", path);
-export const apiPost = (path: string, body?: unknown) => localRequest("POST", path, body);
-export const apiPut = (path: string, body?: unknown) => localRequest("PUT", path, body);
-export const apiPatch = (path: string, body?: unknown) => localRequest("PATCH", path, body);
-export const apiDelete = (path: string) => localRequest("DELETE", path);
-export const apiUpload = (path: string, form: FormData) => localRequest("POST", path, form);
+export const apiGet = <T>(path: string): Promise<T> => localRequest<T>("GET", path);
+export const apiPost = <T>(path: string, body?: unknown): Promise<T> => localRequest<T>("POST", path, body);
+export const apiPut = <T>(path: string, body?: unknown): Promise<T> => localRequest<T>("PUT", path, body);
+export const apiPatch = <T>(path: string, body?: unknown): Promise<T> => localRequest<T>("PATCH", path, body);
+export const apiDelete = <T>(path: string): Promise<T> => localRequest<T>("DELETE", path);
+export const apiUpload = <T>(path: string, form: FormData): Promise<T> => localRequest<T>("POST", path, form);
