@@ -13,7 +13,7 @@ import InstallAppButton from "@/components/InstallAppButton";
 
 const ADMIN_PIN = "1234";
 const ADMIN_SESSION_KEY = "kodafilter_admin_active";
-const STORAGE_KEY = "kodafilter_brands_v1";
+import { STORAGE_KEY } from "@/lib/api";
 
 const LOCAL_ME: Me = {
   user_id: "local-admin",
