@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Binary, Cpu, Filter, LogOut, ShieldCheck, Sparkles, Users } from "lucide-react";
+import { Binary, Copy, Cpu, Filter, LogOut, ShieldCheck, Sparkles, Users } from "lucide-react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Toaster } from "@/components/ui/sonner";
 import { Button } from "@/components/ui/button";
@@ -11,8 +11,9 @@ import AiGuesser from "@/components/AiGuesser";
 import UsersPanel from "@/components/UsersPanel";
 import InstallAppButton from "@/components/InstallAppButton";
 
-const ADMIN_PIN = "183729";
+const ADMIN_PIN = "1234";
 const ADMIN_SESSION_KEY = "kodafilter_admin_active";
+const STORAGE_KEY = "kodafilter_brands_v1";
 
 const LOCAL_ME: Me = {
   user_id: "local-admin",
@@ -33,7 +34,7 @@ function Shell({ headerRight, children }: { headerRight?: React.ReactNode; child
             <p className="font-heading text-lg font-bold leading-none tracking-tight">KodaFilter</p>
             <p className="text-xs text-muted-foreground">Konverter kode produksi filter</p>
           </div>
-          <div className="ml-auto flex items-center gap-2 sm:gap-3">
+          <div className="ml-auto flex flex-wrap items-center gap-2 sm:gap-3">
             <InstallAppButton />
             {headerRight}
           </div>
@@ -100,14 +101,33 @@ export default function Home({ authEnabled: _authEnabled }: { authEnabled?: bool
     toast.info("Keluar dari mode Admin");
   };
 
+  const handleCopyBrandsCode = async () => {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (!raw) {
+        toast.error("Belum ada data rumus merek tersimpan di browser ini.");
+        return;
+      }
+      const parsed = JSON.parse(raw);
+      const formatted = `const DEFAULT_BRANDS: Brand[] = ${JSON.stringify(parsed, null, 2)};`;
+      await navigator.clipboard.writeText(formatted);
+      toast.success("Kode rumus merek berhasil disalin! Siap ditempel ke src/lib/api.ts di GitHub.");
+    } catch {
+      toast.error("Gagal menyalin kode rumus merek.");
+    }
+  };
+
   return (
     <Shell
       headerRight={
         isAdmin ? (
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <span className="rounded bg-primary/15 px-2 py-0.5 text-xs font-semibold text-primary" data-testid="nav-admin-badge">
               Admin
             </span>
+            <Button variant="secondary" size="sm" onClick={handleCopyBrandsCode} title="Salin seluruh daftar rumus merek untuk ditempel ke GitHub">
+              <Copy className="size-4" /> Salin Kode Rumus
+            </Button>
             <Button variant="outline" size="sm" onClick={handleLogoutAdmin}>
               <LogOut className="size-4" /> Keluar
             </Button>
