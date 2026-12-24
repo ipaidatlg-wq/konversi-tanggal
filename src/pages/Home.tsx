@@ -1,11 +1,3 @@
-Klik **Commit changes** untuk menyimpan `src/lib/api.ts`.
-
----
-
-### Langkah 2: Aktifkan Tombol "Masuk Admin" di `src/pages/Home.tsx`
-Sekarang buka file **`src/pages/Home.tsx`** di GitHub, klik **ikon pensil (Edit this file)**, hapus seluruh isinya, lalu tempel kode berikut (PIN Admin default-nya saya atur ke **`1234`**, dan bisa Anda ubah kapan saja di baris `const ADMIN_PIN = "1234";`):
-
-```tsx
 import { useState } from "react";
 import { Binary, Cpu, Filter, LogOut, ShieldCheck, Sparkles, Users } from "lucide-react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -19,7 +11,7 @@ import AiGuesser from "@/components/AiGuesser";
 import UsersPanel from "@/components/UsersPanel";
 import InstallAppButton from "@/components/InstallAppButton";
 
-const ADMIN_PIN = "1234"; // Ganti angka ini jika ingin mengubah PIN Masuk Admin
+const ADMIN_PIN = "1234";
 const ADMIN_SESSION_KEY = "kodafilter_admin_active";
 
 const LOCAL_ME: Me = {
