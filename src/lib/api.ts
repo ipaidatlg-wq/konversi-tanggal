@@ -17,7 +17,6 @@ import type {
 // 1. NAIKKAN ANGKA VERSI INI (misal: v1 -> v2 -> v3) SETIAP UPDATE RUMUS
 // =========================================================================
 export const STORAGE_KEY = "kodafilter_brands_v1";
-const STORAGE_KEY = "kodafilter_brands_v1";
 
 const MAX_SOLUTIONS = 20;
 
